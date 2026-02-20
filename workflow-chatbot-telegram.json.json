@@ -1,0 +1,275 @@
+{
+  "name": "Temperatura no telegram - oficial",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "dc65f125-35e4-44d2-ab67-db32d61bbbb9",
+      "name": "Telegram Trigger",
+      "webhookId": "506e3cfa-9080-493a-830d-e0e91f693360",
+      "credentials": {
+        "telegramApi": {
+          "id": "sAugDgDHGxWPwtEL",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=https://api.openweathermap.org/data/2.5/weather",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{ $json.q }}"
+            },
+            {
+              "name": "units",
+              "value": "metric"
+            },
+            {
+              "name": "lang",
+              "value": "pt_br"
+            },
+            {
+              "name": "=appid",
+              "value": "={{$env.OPENWEATHER_API_KEY}}"
+            }
+          ]
+        },
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        608,
+        0
+      ],
+      "id": "2e550029-1ad9-4677-b2a7-e170ac03fe56",
+      "name": "HTTP Request",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "38d18a6b-0e61-4767-92ec-cef8464322ad",
+              "name": "queue",
+              "value": "={{\n$input.first().json.message.text\n  .trim()\n  .toLowerCase()\n  .normalize(\"NFD\")\n  .replace(/[\\u0300-\\u036f]/g, \"\")\n  .replace(/\\s+/g, \" \")\n}}",
+              "type": "string"
+            },
+            {
+              "id": "4810d21a-d078-464c-9f7a-73409d4202be",
+              "name": "q",
+              "value": "={{\n(() => {\n  const raw = $json.message.text\n    .trim()\n    .replace(/\\s+/g, ' ');\n\n  const parts = raw.split(',').map(s => s.trim());\n\n  // Caso usuário mande \"Cidade,UF\" (ex.: Curitiba,PR) => converte para \"Cidade,BR\"\n  if (parts.length === 2 && parts[1].length === 2) {\n    return `${parts[0]},BR`;\n  }\n\n  // Caso usuário já mande \"Cidade,BR\" (ou outro país), mantém\n  return raw;\n})()\n}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        304,
+        0
+      ],
+      "id": "0e27358c-ea51-4791-bbe8-5c7ba8c53946",
+      "name": "queue"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "fb8b6930-4a8d-4675-9d34-9b667c6c534f",
+              "leftValue": "={{ $json.cod }}",
+              "rightValue": 200,
+              "operator": {
+                "type": "number",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        816,
+        0
+      ],
+      "id": "49b1d545-e212-4927-94f4-3ec642f65bf1",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "❌ Cidade não encontrada. Use o formato Cidade,UF (ex.: São Paulo,SP).",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1104,
+        96
+      ],
+      "id": "081477d4-9a5f-4080-8b2f-7faa05a5c21b",
+      "name": "Send a text message",
+      "webhookId": "31352dbd-6d18-404d-b717-97adca19c5e3",
+      "credentials": {
+        "telegramApi": {
+          "id": "sAugDgDHGxWPwtEL",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "57a9dd99-c01d-4e68-b435-f64c62d1bae7",
+              "name": "finalMessage",
+              "value": "=🌤️ A temperatura em {{ $json.name }} é de {{  $json.main.temp  }} °C.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1088,
+        -96
+      ],
+      "id": "50828a24-058e-41a8-bc70-f14dcebd51c3",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "={{$json.finalMessage}}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1296,
+        -96
+      ],
+      "id": "a5e5e46e-1454-49de-a479-08f00b24ab01",
+      "name": "Send a text message1",
+      "webhookId": "1066d4ec-beeb-4164-8954-e5d20ae049ff",
+      "credentials": {
+        "telegramApi": {
+          "id": "sAugDgDHGxWPwtEL",
+          "name": "Telegram account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "queue",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "queue": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3961be4c-1cf0-439e-84eb-36d5dc7809c0",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "6ffd3cddd51fa2109934af48d1db0cf4e7907a1d275b23c582a871a76a7aad05"
+  },
+  "id": "GzyRvyqCIDGT1t0U",
+  "tags": []
+}
